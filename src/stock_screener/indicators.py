@@ -1,5 +1,4 @@
 import pandas as pd
-from yfinance import data
 
 # To test run the script as module from the project root:
 # poetry run python -m stock_screener.indicators
@@ -274,6 +273,9 @@ def add_all_indicators(
 def test_indicators() -> None:
     import yfinance as yf
 
+    pd.set_option("display.max_columns", None)
+    pd.set_option("display.width", 200)
+
     ticker = "RKLB"
     benchmark_ticker = "SPY"
 
@@ -341,9 +343,6 @@ def test_indicators() -> None:
     print(f"Ticker: {ticker}")
     print(f"Benchmark: {benchmark_ticker}")
 
-    print("\nLatest indicator values:")
-    print(result[columns_to_check].tail(10))
-
     missing_columns = [
         column for column in columns_to_check if column not in result.columns
     ]
@@ -351,8 +350,69 @@ def test_indicators() -> None:
     if missing_columns:
         print("\nMissing columns:")
         print(missing_columns)
-    else:
-        print("\nAll expected indicator columns were created.")
+        return
+
+    print("\nAll expected indicator columns were created.")
+
+    print("\nMomentum indicators:")
+    print(
+        result[
+            [
+                "Close",
+                "rsi_14",
+                "stoch_rsi_k",
+                "stoch_rsi_d",
+                "macd",
+                "macd_signal",
+                "macd_histogram",
+                "macd_bullish",
+            ]
+        ].tail(10)
+    )
+
+    print("\nTrend / moving average indicators:")
+    print(
+        result[
+            [
+                "Close",
+                "sma_20",
+                "sma_50",
+                "sma_200",
+                "above_sma_20",
+                "above_sma_50",
+                "above_sma_200",
+            ]
+        ].tail(10)
+    )
+
+    print("\nVolatility / breakout indicators:")
+    print(
+        result[
+            [
+                "Close",
+                "atr_14",
+                "atr_14_pct",
+                "previous_high_20d",
+                "previous_low_20d",
+                "breakout_20d",
+                "breakout_50d",
+            ]
+        ].tail(10)
+    )
+
+    print("\nRelative strength indicators:")
+    print(
+        result[
+            [
+                "Close",
+                "spy_close",
+                "stock_return_20d_pct",
+                "benchmark_return_20d_pct",
+                "relative_strength_20d",
+                "outperforming_benchmark_20d",
+            ]
+        ].tail(10)
+    )
 
 
 if __name__ == "__main__":

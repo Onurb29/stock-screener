@@ -1,4 +1,5 @@
 import pandas as pd
+from yfinance import data
 
 # To test run the script as module from the project root:
 # poetry run python -m stock_screener.indicators
@@ -73,7 +74,9 @@ def add_stochastic_rsi(
     max_rsi = data[rsi_column].rolling(period).max()
 
     denominator = max_rsi - min_rsi
-    data["stoch_rsi"] = (data[rsi_column] - min_rsi) / denominator.replace(0, pd.NA)
+    data["stoch_rsi"] = (
+        (data[rsi_column] - min_rsi) / denominator.replace(0, float("nan"))
+    )
 
     data["stoch_rsi_k"] = data["stoch_rsi"].rolling(smooth_k).mean() * 100
     data["stoch_rsi_d"] = data["stoch_rsi_k"].rolling(smooth_d).mean()

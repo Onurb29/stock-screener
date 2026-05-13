@@ -1,6 +1,10 @@
 import pandas as pd
 
+from stock_screener.data_fetcher import fetch_daily_data
+from stock_screener.indicators import add_all_indicators
+from stock_screener.signal_score import add_signal_score
 from stock_screener.volume_signals import (
+    add_volume_signals,
     analyze_historical_volume,
     get_trade_alerts,
     get_watchlist_alerts,
@@ -48,23 +52,114 @@ def build_volume_report_tables(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
     )
 
     trade_signals = get_trade_alerts(df)
-
     watchlist_signals = get_watchlist_alerts(df)
 
     return {
-        "historical": df,
+        "historical": df.reset_index(drop=True),
         "latest": latest,
-        "trade_signals": trade_signals.reset_index,
-        "watchlist_signals": watchlist_signals.reset_index,
+        "trade_signals": trade_signals.reset_index(drop=True),
+        "watchlist_signals": watchlist_signals.reset_index(drop=True),
     }
 
-# Test function to run the module independently and verify the output
-# Run the script as module from the project root:
+
+def build_combined_signal_data(
+    tickers: list[str],
+    period: str = "2y",
+    lookback_days: int = 20,
+    benchmark_ticker: str = "SPY",
+    benchmark_name: str = "spy",
+) -> pd.DataFrame:
+    benchmark_data = fetch_daily_data(
+        ticker=benchmark_ticker,
+        period=period,
+    )
+
+    all_results = []
+
+    for ticker in tickers:
+        try:
+            data = fetch_daily_data(
+                ticker=ticker,
+                period=period,
+            )
+
+            data = add_volume_signals(
+                data=data,
+                lookback_days=lookback_days,
+            )
+
+            data = add_all_indicators(
+                data=data,
+                benchmark_data=benchmark_data,
+                benchmark_name=benchmark_name,
+            )
+
+            data = add_signal_score(data)
+            data = data.reset_index(drop=True)
+
+            all_results.append(data)
+
+        except Exception as error:
+            print(f"Error processing {ticker}: {error}")
+
+    if not all_results:
+        return pd.DataFrame()
+
+    return pd.concat(all_results, ignore_index=True)
+
+
+def build_combined_report_tables(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    if df.empty:
+        return {
+            "historical": pd.DataFrame(),
+            "latest_summary": pd.DataFrame(),
+            "trade_signals": pd.DataFrame(),
+            "watchlist_signals": pd.DataFrame(),
+            "technical_setups": pd.DataFrame(),
+        }
+
+    latest_summary = (
+        df.sort_values(["ticker", "date"])
+        .groupby("ticker", as_index=False)
+        .tail(1)
+        .reset_index(drop=True)
+    )
+
+    trade_signals = df[
+        (df["volume_signal"].isin(["Volume spike", "Major volume spike"]))
+        | (df["pressure_signal"].isin(["Bullish pressure", "Bearish pressure"]))
+    ].reset_index(drop=True)
+
+    watchlist_signals = df[
+        (df["setup_signal"] == "Possible absorption")
+        | (df["market_phase"] == "Possible accumulation zone")
+    ].reset_index(drop=True)
+
+    technical_setups = df[
+        (df["new_breakout_20d"])
+        | (df["new_breakout_50d"])
+        | (df["macd_bullish_cross"])
+        | (df["obv_trend_turn_positive"])
+        | (df["strong_relative_strength_turn_positive"])
+        | (
+            (df["volume_multiple"] >= 1.5)
+            & (df["pressure_signal"] == "Bullish pressure")
+        )
+    ].reset_index(drop=True)
+
+    return {
+        "historical": df.reset_index(drop=True),
+        "latest_summary": latest_summary,
+        "trade_signals": trade_signals,
+        "watchlist_signals": watchlist_signals,
+        "technical_setups": technical_setups,
+    }
+
+
+# Test function to run the module independently and verify the output.
+# Run from project root:
 # poetry run python -m stock_screener.report_builder
-# This test tells you:
-# volume_signals.py is callable report_builder.py can combine the data
-# the dictionary of tables is structured correctly
-# latest/trade/watchlist tables are available for console or Flask rendering
+
 def test_report_builder() -> None:
     tickers = ["RKLB"]
 
@@ -150,6 +245,7 @@ def test_report_builder() -> None:
             ]
         ]
     )
+
 
 if __name__ == "__main__":
     test_report_builder()

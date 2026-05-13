@@ -130,6 +130,9 @@ def add_breakout_levels(data: pd.DataFrame) -> pd.DataFrame:
     data["breakout_50d"] = data["Close"] > data["previous_high_50d"]
     data["breakdown_50d"] = data["Close"] < data["previous_low_50d"]
 
+    data["new_breakout_20d"] = data["breakout_20d"] & ~data["breakout_20d"].shift(1).fillna(False)
+    data["new_breakout_50d"] = data["breakout_50d"] & ~data["breakout_50d"].shift(1).fillna(False)
+
     return data
 
 
@@ -149,6 +152,7 @@ def add_obv(data: pd.DataFrame) -> pd.DataFrame:
     data["obv"] = volume_direction.cumsum()
     data["obv_sma_20"] = data["obv"].rolling(20).mean()
     data["obv_trend"] = data["obv"] > data["obv_sma_20"]
+    data["obv_trend_turn_positive"] = data["obv_trend"] & ~data["obv_trend"].shift(1).fillna(False)
 
     return data
 
@@ -190,6 +194,7 @@ def add_macd(data: pd.DataFrame) -> pd.DataFrame:
     data["macd_histogram"] = data["macd"] - data["macd_signal"]
 
     data["macd_bullish"] = data["macd"] > data["macd_signal"]
+    data["macd_bullish_cross"] = data["macd_bullish"] & ~data["macd_bullish"].shift(1).fillna(False)
 
     return data
 
@@ -240,6 +245,14 @@ def add_relative_strength(
     )
 
     data["outperforming_benchmark_20d"] = data["relative_strength_20d"] > 0
+    data["strong_relative_strength"] = data["relative_strength_20d"] >= 10
+    previous_strong_relative_strength = (
+        data["strong_relative_strength"].astype(bool).shift(1, fill_value=False)
+    )
+    data["strong_relative_strength_turn_positive"] = (
+        data["strong_relative_strength"].astype(bool)
+        & ~previous_strong_relative_strength
+    )
 
     return data
 
@@ -322,10 +335,14 @@ def test_indicators() -> None:
         "previous_high_20d",
         "previous_low_20d",
         "breakout_20d",
+        "breakdown_20d",
         "breakout_50d",
+        "new_breakout_20d",
+        "new_breakout_50d",
         "obv",
         "obv_sma_20",
         "obv_trend",
+        "obv_trend_turn_positive",
         "high_52w",
         "low_52w",
         "distance_from_52w_high_pct",
@@ -334,9 +351,12 @@ def test_indicators() -> None:
         "macd_signal",
         "macd_histogram",
         "macd_bullish",
+        "macd_bullish_cross",
         "spy_close",
         "relative_strength_20d",
         "outperforming_benchmark_20d",
+        "strong_relative_strength",
+        "strong_relative_strength_turn_positive",
     ]
 
     print("\nIndicator module test")
@@ -366,6 +386,7 @@ def test_indicators() -> None:
                 "macd_signal",
                 "macd_histogram",
                 "macd_bullish",
+                "macd_bullish_cross",
             ]
         ].tail(10)
     )
@@ -395,7 +416,10 @@ def test_indicators() -> None:
                 "previous_high_20d",
                 "previous_low_20d",
                 "breakout_20d",
+                "breakdown_20d",
                 "breakout_50d",
+                "new_breakout_20d",
+                "new_breakout_50d",
             ]
         ].tail(10)
     )
@@ -410,6 +434,8 @@ def test_indicators() -> None:
                 "benchmark_return_20d_pct",
                 "relative_strength_20d",
                 "outperforming_benchmark_20d",
+                "strong_relative_strength",
+                "strong_relative_strength_turn_positive",
             ]
         ].tail(10)
     )

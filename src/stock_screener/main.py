@@ -3,19 +3,23 @@ from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
+pd.set_option("display.max_columns", None)
+pd.set_option("display.width", 300)
+pd.set_option("display.max_colwidth", 160)
 
-from stock_screener.console_renderer import print_volume_report_tables
 from stock_screener.database import initialize_database
 from stock_screener.report_builder import (
-    build_daily_volume_data,
-    build_volume_report_tables,
+    build_combined_signal_data,
+    build_combined_report_tables,
 )
 from stock_screener.ticker_repository import get_active_tickers, get_ticker_metadata
 
 SELECTED_TICKER: str | None = None
 
-PERIOD = "6mo"
+PERIOD = "2y"
 LOOKBACK_DAYS = 20
+DEFAULT_BENCHMARK_TICKER = "SPY"
+DEFAULT_BENCHMARK_NAME = "spy"
 
 
 def save_report(df: pd.DataFrame, report_name: str) -> Path:
@@ -75,25 +79,140 @@ def main(selected_ticker: str | None = None) -> None:
             f"Sector: {display_sector} | Benchmark: {display_benchmark}"
         )
 
-    df = build_daily_volume_data(
+    benchmark_ticker = DEFAULT_BENCHMARK_TICKER
+    benchmark_name = DEFAULT_BENCHMARK_NAME
+
+    if ticker_metadata is not None and ticker_metadata["benchmark"]:
+        benchmark_ticker = ticker_metadata["benchmark"]
+        benchmark_name = benchmark_ticker.lower().replace(".", "_").replace("-", "_")
+
+    df = build_combined_signal_data(
         tickers=[ticker_to_run],
         period=PERIOD,
         lookback_days=LOOKBACK_DAYS,
+        benchmark_ticker=benchmark_ticker,
+        benchmark_name=benchmark_name,
     )
 
     if df.empty:
         print("No data to report.")
         return
 
-    tables = build_volume_report_tables(df)
+    tables = build_combined_report_tables(df)
 
     output_file = save_report(
         df=tables["historical"],
-        report_name="historical_volume_screener",
+        report_name="combined_signal_report",
     )
 
     print(f"\nSaved report to: {output_file}")
-    print_volume_report_tables(tables)
+
+    latest_columns = [
+        "date",
+        "ticker",
+        "Close",
+        "Volume",
+        "volume_multiple",
+        "price_change_pct",
+        "volume_signal",
+        "pressure_signal",
+        "setup_signal",
+        "market_phase",
+        "rsi_14",
+        "stoch_rsi_k",
+        "atr_14_pct",
+        "macd_bullish",
+        "obv_trend",
+        "breakout_20d",
+        "breakout_50d",
+        "relative_strength_20d",
+        "outperforming_benchmark_20d",
+        "technical_score",
+        "technical_rating",
+        "risk_score",
+        "risk_level",
+        "what_matters",
+        "why",
+        "watch_next",
+    ]
+
+    print("\nLatest Summary")
+    print(tables["latest_summary"][latest_columns])
+
+    diagnosis_columns = [
+        "date",
+        "ticker",
+        "technical_score",
+        "technical_rating",
+        "risk_score",
+        "risk_level",
+        "what_matters",
+        "why",
+        "watch_next",
+    ]
+
+    print("\nMachine Diagnosis")
+    print(tables["latest_summary"][diagnosis_columns])
+
+    if not tables["trade_signals"].empty:
+        print("\nRecent Trade Signals")
+        print(
+            tables["trade_signals"].tail(30)[
+                [
+                    "date",
+                    "ticker",
+                    "Close",
+                    "Volume",
+                    "volume_multiple",
+                    "price_change_pct",
+                    "volume_signal",
+                    "pressure_signal",
+                    "setup_signal",
+                ]
+            ]
+        )
+
+    if not tables["watchlist_signals"].empty:
+        print("\nRecent Watchlist Signals")
+        print(
+            tables["watchlist_signals"].tail(30)[
+                [
+                    "date",
+                    "ticker",
+                    "Close",
+                    "Volume",
+                    "volume_multiple",
+                    "price_change_pct",
+                    "volume_signal",
+                    "pressure_signal",
+                    "setup_signal",
+                    "market_phase",
+                    "recent_absorption_count",
+                    "range_10d_pct",
+                ]
+            ]
+        )
+
+    if not tables["technical_setups"].empty:
+        print("\nRecent Technical Setups")
+        print(
+            tables["technical_setups"].tail(30)[
+                [
+                    "date",
+                    "ticker",
+                    "Close",
+                    "rsi_14",
+                    "stoch_rsi_k",
+                    "atr_14_pct",
+                    "new_breakout_20d",
+                    "new_breakout_50d",
+                    "macd_bullish_cross",
+                    "obv_trend_turn_positive",
+                    "strong_relative_strength_turn_positive",
+                    "relative_strength_20d",
+                ]
+            ]
+        )
 
 
 if __name__ == "__main__":

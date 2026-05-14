@@ -43,6 +43,46 @@
             flex-wrap: wrap;
             margin-bottom: 16px;
         }
+        .ticker-manager {
+            background: var(--panel-soft);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 14px;
+        }
+        .manager-form {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(140px, 1fr));
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .manager-table-wrap {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: auto;
+            max-height: 220px;
+            background: #101833;
+        }
+        .manager-table {
+            min-width: 100%;
+        }
+        .manager-table th, .manager-table td {
+            white-space: nowrap;
+            font-size: 12px;
+            padding: 8px;
+        }
+        .manager-status {
+            margin-top: 8px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+        .manager-status.error {
+            color: var(--danger);
+        }
+        .tiny-button {
+            font-size: 12px;
+            padding: 5px 9px;
+        }
         select, button {
             background: var(--panel-soft);
             color: var(--text);
@@ -208,6 +248,33 @@
             <button id="refresh-button" type="button">Refresh</button>
         </div>
 
+        <div class="ticker-manager">
+            <h3 class="section-title" style="margin-bottom: 8px;">Ticker Management</h3>
+            <form class="manager-form" id="ticker-form">
+                <input id="form-ticker" name="ticker" type="text" placeholder="Ticker (e.g. RKLB)" required>
+                <input id="form-name" name="name" type="text" placeholder="Name">
+                <input id="form-sector" name="sector" type="text" placeholder="Sector">
+                <input id="form-benchmark" name="benchmark" type="text" placeholder="Benchmark (e.g. SPY)">
+                <button type="submit">Add / Update</button>
+            </form>
+            <div class="manager-table-wrap">
+                <table class="manager-table">
+                    <thead>
+                    <tr>
+                        <th>Ticker</th>
+                        <th>Name</th>
+                        <th>Sector</th>
+                        <th>Benchmark</th>
+                        <th>Active</th>
+                        <th>Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody id="manager-table-body"></tbody>
+                </table>
+            </div>
+            <div class="manager-status" id="manager-status">Ready</div>
+        </div>
+
         <div class="summary-grid" id="summary-grid"></div>
 
         <div class="diagnosis-panel">
@@ -338,6 +405,12 @@ let currentRange = validRanges.has(defaultRangeFromServer) ? defaultRangeFromSer
 
 function setStatus(message, isError = false) {
     const status = document.getElementById("status");
+    status.textContent = message;
+    status.classList.toggle("error", isError);
+}
+
+function setManagerStatus(message, isError = false) {
+    const status = document.getElementById("manager-status");
     status.textContent = message;
     status.classList.toggle("error", isError);
 }
@@ -640,7 +713,7 @@ function renderTablePage() {
     });
 }
 
-async function loadTickerOptions() {
+async function loadTickerOptions(preferredTicker = null) {
     const response = await fetch("/api/tickers/options");
     if (!response.ok) {
         throw new Error("Could not load ticker options.");
@@ -648,6 +721,7 @@ async function loadTickerOptions() {
 
     const options = await response.json();
     const select = document.getElementById("ticker-select");
+    const currentSelected = select.value;
     select.innerHTML = "";
 
     if (!options.length) {
@@ -664,15 +738,160 @@ async function loadTickerOptions() {
 
     const params = new URLSearchParams(window.location.search);
     const requestedTicker = params.get("ticker");
-    if (requestedTicker) {
-        const normalizedTicker = requestedTicker.toUpperCase();
-        const matchingOption = options.find((option) => option.value === normalizedTicker);
-        if (matchingOption) {
-            select.value = normalizedTicker;
+    const requestedFromUrl = requestedTicker ? requestedTicker.toUpperCase() : null;
+    const requestedFromPreferred = preferredTicker ? preferredTicker.toUpperCase() : null;
+
+    const candidates = [requestedFromPreferred, currentSelected, requestedFromUrl].filter(Boolean);
+    let selectedCandidate = null;
+    for (const candidate of candidates) {
+        if (options.some((option) => option.value === candidate)) {
+            selectedCandidate = candidate;
+            break;
         }
     }
 
+    if (selectedCandidate) {
+        select.value = selectedCandidate;
+    } else if (options.length > 0) {
+        select.value = options[0].value;
+    }
+
     return true;
+}
+
+function renderManagerTable(rows) {
+    const tableBody = document.getElementById("manager-table-body");
+    tableBody.innerHTML = "";
+
+    rows.forEach((row) => {
+        const tr = document.createElement("tr");
+
+        const tickerCell = document.createElement("td");
+        tickerCell.textContent = row.ticker || "";
+        tr.appendChild(tickerCell);
+
+        const nameCell = document.createElement("td");
+        nameCell.textContent = row.name || "";
+        tr.appendChild(nameCell);
+
+        const sectorCell = document.createElement("td");
+        sectorCell.textContent = row.sector || "";
+        tr.appendChild(sectorCell);
+
+        const benchmarkCell = document.createElement("td");
+        benchmarkCell.textContent = row.benchmark || "";
+        tr.appendChild(benchmarkCell);
+
+        const activeCell = document.createElement("td");
+        activeCell.innerHTML = row.active ? '<span class="badge yes">Yes</span>' : '<span class="badge no">No</span>';
+        tr.appendChild(activeCell);
+
+        const actionCell = document.createElement("td");
+        const activateButton = document.createElement("button");
+        activateButton.type = "button";
+        activateButton.className = "tiny-button";
+        activateButton.dataset.action = "activate";
+        activateButton.dataset.ticker = row.ticker || "";
+        activateButton.textContent = "Activate";
+        activateButton.disabled = !!row.active;
+        actionCell.appendChild(activateButton);
+
+        const deactivateButton = document.createElement("button");
+        deactivateButton.type = "button";
+        deactivateButton.className = "tiny-button";
+        deactivateButton.style.marginLeft = "6px";
+        deactivateButton.dataset.action = "deactivate";
+        deactivateButton.dataset.ticker = row.ticker || "";
+        deactivateButton.textContent = "Deactivate";
+        deactivateButton.disabled = !row.active;
+        actionCell.appendChild(deactivateButton);
+
+        tr.appendChild(actionCell);
+        tableBody.appendChild(tr);
+    });
+}
+
+async function loadTickerManager() {
+    const response = await fetch("/api/tickers");
+    const payload = await response.json();
+    if (!response.ok) {
+        throw new Error(payload.error || "Could not load ticker manager data.");
+    }
+
+    const rows = payload.rows || [];
+    renderManagerTable(rows);
+}
+
+async function refreshDashboardState(preferredTicker = null) {
+    const hasTickers = await loadTickerOptions(preferredTicker);
+    await loadTickerManager();
+    if (hasTickers) {
+        await loadDashboardData();
+    } else {
+        renderSummaryCards(null);
+        renderDiagnosis(null);
+        renderTechnicalSnapshot(null);
+        currentRows = [];
+        currentColumns = [];
+        renderTablePage();
+    }
+}
+
+async function submitTickerForm(event) {
+    event.preventDefault();
+    const tickerInput = document.getElementById("form-ticker");
+    const nameInput = document.getElementById("form-name");
+    const sectorInput = document.getElementById("form-sector");
+    const benchmarkInput = document.getElementById("form-benchmark");
+
+    const ticker = tickerInput.value.trim().toUpperCase();
+    if (!ticker) {
+        setManagerStatus("Ticker is required.", true);
+        return;
+    }
+
+    setManagerStatus("Saving ticker...");
+    const response = await fetch("/api/tickers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            ticker,
+            name: nameInput.value,
+            sector: sectorInput.value,
+            benchmark: benchmarkInput.value,
+        }),
+    });
+    const payload = await response.json();
+    if (!response.ok) {
+        setManagerStatus(payload.error || "Failed to save ticker.", true);
+        return;
+    }
+
+    event.target.reset();
+    setManagerStatus(`Saved ${payload.ticker}.`);
+    await refreshDashboardState(payload.ticker);
+}
+
+async function toggleTickerState(action, ticker) {
+    const normalizedTicker = (ticker || "").trim().toUpperCase();
+    if (!normalizedTicker) {
+        return;
+    }
+
+    setManagerStatus(`${action === "activate" ? "Activating" : "Deactivating"} ${normalizedTicker}...`);
+    const response = await fetch(`/api/tickers/${encodeURIComponent(normalizedTicker)}/${action}`, {
+        method: "POST",
+    });
+    const payload = await response.json();
+    if (!response.ok) {
+        setManagerStatus(payload.error || "Failed to update ticker status.", true);
+        return;
+    }
+
+    setManagerStatus(`${action === "activate" ? "Activated" : "Deactivated"} ${normalizedTicker}.`);
+    const currentlySelected = document.getElementById("ticker-select").value;
+    const preferred = action === "deactivate" && currentlySelected === normalizedTicker ? null : currentlySelected;
+    await refreshDashboardState(preferred);
 }
 
 async function loadLatestSummary(ticker) {
@@ -763,13 +982,10 @@ async function initializeDashboard() {
         const params = new URLSearchParams(window.location.search);
         currentRange = normalizeRange(params.get("range") || defaultRangeFromServer);
         document.getElementById("range-select").value = currentRange;
-
-        const hasTickers = await loadTickerOptions();
-        if (hasTickers) {
-            await loadDashboardData();
-        }
+        await refreshDashboardState();
     } catch (error) {
         setStatus(error.message, true);
+        setManagerStatus(error.message, true);
     }
 }
 
@@ -784,6 +1000,20 @@ document.getElementById("ticker-select").addEventListener("change", () => {
 document.getElementById("range-select").addEventListener("change", (event) => {
     currentRange = normalizeRange(event.target.value);
     loadDashboardData();
+});
+
+document.getElementById("ticker-form").addEventListener("submit", (event) => {
+    submitTickerForm(event);
+});
+
+document.getElementById("manager-table-body").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) {
+        return;
+    }
+    const action = button.dataset.action;
+    const ticker = button.dataset.ticker;
+    toggleTickerState(action, ticker);
 });
 
 document.getElementById("prev-page").addEventListener("click", () => {

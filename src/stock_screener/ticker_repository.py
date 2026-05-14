@@ -24,7 +24,12 @@ def add_ticker(
                 active = 1,
                 updated_at = CURRENT_TIMESTAMP;
             """,
-            (ticker.upper(), name, sector, benchmark),
+            (
+                ticker.upper().strip(),
+                name.strip() if name else None,
+                sector.strip() if sector else None,
+                benchmark.upper().strip() if benchmark else None,
+            ),
         )
 
 
@@ -82,7 +87,7 @@ def get_ticker_metadata(ticker: str) -> dict | None:
             FROM ticker_watchlist
             WHERE ticker = ?;
             """,
-            (ticker.upper(),),
+            (ticker.upper().strip(),),
         ).fetchone()
 
     return dict(row) if row is not None else None
@@ -97,7 +102,7 @@ def deactivate_ticker(ticker: str) -> None:
                 updated_at = CURRENT_TIMESTAMP
             WHERE ticker = ?;
             """,
-            (ticker.upper(),),
+            (ticker.upper().strip(),),
         )
 
 
@@ -110,7 +115,7 @@ def activate_ticker(ticker: str) -> None:
                 updated_at = CURRENT_TIMESTAMP
             WHERE ticker = ?;
             """,
-            (ticker.upper(),),
+            (ticker.upper().strip(),),
         )
 
 

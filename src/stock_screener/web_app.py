@@ -9,8 +9,14 @@ from stock_screener.report_builder import (
     build_combined_report_tables,
     build_combined_signal_data,
 )
-from stock_screener.ticker_repository import list_active_ticker_options
-from stock_screener.ticker_repository import get_ticker_metadata
+from stock_screener.ticker_repository import (
+    activate_ticker,
+    add_ticker,
+    deactivate_ticker,
+    get_all_tickers,
+    get_ticker_metadata,
+    list_active_ticker_options,
+)
 
 PERIOD = "2y"
 LOOKBACK_DAYS = 20
@@ -127,6 +133,60 @@ def create_app() -> Flask:
     def get_ticker_options():
         options = list_active_ticker_options()
         return jsonify(options)
+
+    @app.get("/api/tickers")
+    def get_tickers():
+        tickers = get_all_tickers()
+        return jsonify({"rows": tickers})
+
+    @app.post("/api/tickers")
+    def create_or_update_ticker():
+        payload = request.get_json(silent=True) or {}
+        ticker = str(payload.get("ticker", "")).strip().upper()
+        if not ticker:
+            return jsonify({"error": "Field 'ticker' is required."}), 400
+
+        name = payload.get("name")
+        sector = payload.get("sector")
+        benchmark = payload.get("benchmark")
+
+        try:
+            add_ticker(
+                ticker=ticker,
+                name=name,
+                sector=sector,
+                benchmark=benchmark,
+            )
+        except Exception as error:
+            return jsonify({"error": str(error)}), 500
+
+        return jsonify({"ok": True, "ticker": ticker})
+
+    @app.post("/api/tickers/<ticker>/activate")
+    def set_ticker_active(ticker: str):
+        normalized_ticker = ticker.strip().upper()
+        if not normalized_ticker:
+            return jsonify({"error": "Ticker is required."}), 400
+
+        try:
+            activate_ticker(normalized_ticker)
+        except Exception as error:
+            return jsonify({"error": str(error)}), 500
+
+        return jsonify({"ok": True, "ticker": normalized_ticker, "active": True})
+
+    @app.post("/api/tickers/<ticker>/deactivate")
+    def set_ticker_inactive(ticker: str):
+        normalized_ticker = ticker.strip().upper()
+        if not normalized_ticker:
+            return jsonify({"error": "Ticker is required."}), 400
+
+        try:
+            deactivate_ticker(normalized_ticker)
+        except Exception as error:
+            return jsonify({"error": str(error)}), 500
+
+        return jsonify({"ok": True, "ticker": normalized_ticker, "active": False})
 
     @app.get("/api/reports/<table_name>")
     def get_report_table(table_name: str):

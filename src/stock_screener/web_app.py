@@ -9,6 +9,11 @@ from stock_screener.report_builder import (
     build_combined_report_tables,
     build_combined_signal_data,
 )
+from stock_screener.ticker_profile import (
+    classify_market_cap,
+    fetch_market_cap,
+    format_market_cap,
+)
 from stock_screener.ticker_repository import (
     activate_ticker,
     add_ticker,
@@ -133,6 +138,31 @@ def create_app() -> Flask:
     def get_ticker_options():
         options = list_active_ticker_options()
         return jsonify(options)
+
+    @app.get("/api/ticker-profile")
+    def get_ticker_profile():
+        ticker = request.args.get("ticker", type=str)
+        if not ticker:
+            return jsonify({"error": "Query parameter 'ticker' is required."}), 400
+
+        normalized_ticker = ticker.strip().upper()
+        options = list_active_ticker_options()
+        active_tickers = {option["value"] for option in options}
+        if normalized_ticker not in active_tickers:
+            return jsonify({"error": f"Ticker '{normalized_ticker}' is not active."}), 404
+
+        market_cap = fetch_market_cap(normalized_ticker)
+        size_class = classify_market_cap(market_cap)
+        market_cap_formatted = format_market_cap(market_cap)
+
+        return jsonify(
+            {
+                "ticker": normalized_ticker,
+                "market_cap": clean_json_value(market_cap),
+                "market_cap_formatted": market_cap_formatted,
+                "market_cap_class": size_class,
+            }
+        )
 
     @app.get("/api/tickers")
     def get_tickers():

@@ -83,6 +83,25 @@ def add_signal_score(data: pd.DataFrame) -> pd.DataFrame:
         "risk_score",
     ] += 1
 
+    # Context risk: strong continuation setups are not automatically low risk.
+    # Context risk: strong continuation setups can still be extended.
+    data.loc[
+        (
+            (data["rsi_14"] > 70)
+            & (data["recent_breakout_5d"])
+            & (data["outperforming_benchmark_20d"])
+        ),
+        "risk_score",
+    ] += 1
+
+    data.loc[
+        (
+            (data["price_change_pct"] > 5)
+            & (data["breakout_20d"] | data["breakout_50d"])
+        ),
+        "risk_score",
+    ] += 1
+
     data["technical_rating"] = data.apply(classify_technical_rating, axis=1)
     data["risk_level"] = data.apply(classify_risk_level, axis=1)
     data["what_matters"] = data.apply(build_what_matters, axis=1)

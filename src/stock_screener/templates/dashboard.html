@@ -200,6 +200,7 @@
             border: 1px solid var(--border);
             border-radius: 10px;
             padding: 10px;
+            position: relative;
         }
         .summary-label {
             color: var(--muted);
@@ -209,6 +210,133 @@
         .summary-value {
             font-size: 18px;
             font-weight: 600;
+        }
+        .summary-state-badge {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-size: 11px;
+            font-weight: 600;
+            border: 1px solid transparent;
+        }
+        .summary-card.state-volume-normal {
+            border-color: #2a4165;
+            background: #172445;
+        }
+        .summary-card.state-volume-elevated {
+            border-color: #356985;
+            background: #143144;
+        }
+        .summary-card.state-volume-spike {
+            border-color: #6c6e33;
+            background: #3a3418;
+        }
+        .summary-card.state-volume-major {
+            border-color: #7a3f3f;
+            background: #3f1f24;
+        }
+        .summary-card.state-tech-neutral {
+            border-color: #38445d;
+            background: #1a243f;
+        }
+        .summary-card.state-tech-constructive {
+            border-color: #2f5f7e;
+            background: #173046;
+        }
+        .summary-card.state-tech-bullish {
+            border-color: #4d7240;
+            background: #24381e;
+        }
+        .summary-card.state-tech-strong {
+            border-color: #4f7e2c;
+            background: #27431f;
+        }
+        .summary-card.state-risk-low {
+            border-color: #2f6d66;
+            background: #173940;
+        }
+        .summary-card.state-risk-moderate {
+            border-color: #5f6f3d;
+            background: #36371a;
+        }
+        .summary-card.state-risk-high {
+            border-color: #7a5a36;
+            background: #3a2a1c;
+        }
+        .summary-card.state-risk-very-high {
+            border-color: #8b3a3a;
+            background: #431c24;
+        }
+        .summary-card.state-volume-normal .summary-state-badge,
+        .summary-card.state-tech-neutral .summary-state-badge {
+            background: rgba(160, 190, 230, 0.2);
+            border-color: rgba(160, 190, 230, 0.45);
+            color: #cbd8f7;
+        }
+        .summary-card.state-volume-elevated .summary-state-badge,
+        .summary-card.state-tech-constructive .summary-state-badge,
+        .summary-card.state-risk-low .summary-state-badge {
+            background: rgba(90, 209, 165, 0.2);
+            border-color: rgba(90, 209, 165, 0.45);
+            color: #96f2d0;
+        }
+        .summary-card.state-volume-spike .summary-state-badge,
+        .summary-card.state-tech-bullish .summary-state-badge,
+        .summary-card.state-risk-moderate .summary-state-badge {
+            background: rgba(241, 205, 82, 0.22);
+            border-color: rgba(241, 205, 82, 0.45);
+            color: #f7e4a4;
+        }
+        .summary-card.state-volume-major .summary-state-badge,
+        .summary-card.state-risk-high .summary-state-badge,
+        .summary-card.state-risk-very-high .summary-state-badge,
+        .summary-card.state-tech-strong .summary-state-badge {
+            background: rgba(255, 128, 128, 0.2);
+            border-color: rgba(255, 128, 128, 0.45);
+            color: #ffc3c3;
+        }
+        .summary-card.state-price-bullish {
+            border-color: #3f7e4a;
+            background: #1e3a24;
+        }
+        .summary-card.state-price-constructive {
+            border-color: #2f5f7e;
+            background: #173046;
+        }
+        .summary-card.state-price-neutral {
+            border-color: #38445d;
+            background: #1a243f;
+        }
+        .summary-card.state-price-weak {
+            border-color: #7a5a36;
+            background: #3a2a1c;
+        }
+        .summary-card.state-price-bearish {
+            border-color: #8b3a3a;
+            background: #431c24;
+        }
+        .summary-card.state-price-bullish .summary-state-badge,
+        .summary-card.state-price-constructive .summary-state-badge {
+            background: rgba(90, 209, 165, 0.2);
+            border-color: rgba(90, 209, 165, 0.45);
+            color: #96f2d0;
+        }
+        .summary-card.state-price-neutral .summary-state-badge {
+            background: rgba(160, 190, 230, 0.2);
+            border-color: rgba(160, 190, 230, 0.45);
+            color: #cbd8f7;
+        }
+        .summary-card.state-price-weak .summary-state-badge {
+            background: rgba(241, 205, 82, 0.22);
+            border-color: rgba(241, 205, 82, 0.45);
+            color: #f7e4a4;
+        }
+        .summary-card.state-price-bearish .summary-state-badge {
+            background: rgba(255, 128, 128, 0.2);
+            border-color: rgba(255, 128, 128, 0.45);
+            color: #ffc3c3;
         }
         .diagnosis-panel {
             background: var(--panel-soft);
@@ -439,6 +567,7 @@ const summaryFields = [
     ["technical_score", "Technical Score"],
     ["technical_rating", "Technical Rating"],
     ["risk_level", "Risk Level"],
+    ["market_cap", "Market Cap"],
 ];
 
 const technicalSnapshotColumns = [
@@ -504,6 +633,7 @@ const rowsPerPage = 25;
 let latestSummaryRows = [];
 let currentRange = validRanges.has(defaultRangeFromServer) ? defaultRangeFromServer : "90d";
 let showInactiveTickers = false;
+let marketCapContext = { market_cap_formatted: "Unknown", market_cap_class: "Unknown" };
 
 function setStatus(message, isError = false) {
     const status = document.getElementById("status");
@@ -541,6 +671,42 @@ function updateDashboardQueryParams() {
 function parseNumber(value) {
     const numeric = Number(value);
     return Number.isFinite(numeric) ? numeric : null;
+}
+
+function classifySummaryCardState(column, value) {
+    const numeric = parseNumber(value);
+
+    if (column === "price_change_pct" && numeric !== null) {
+        if (numeric > 5) return { className: "state-price-bullish", badge: "Bullish" };
+        if (numeric >= 1) return { className: "state-price-constructive", badge: "Constructive" };
+        if (numeric >= -1) return { className: "state-price-neutral", badge: "Neutral" };
+        if (numeric >= -5) return { className: "state-price-weak", badge: "Weak" };
+        return { className: "state-price-bearish", badge: "Bearish" };
+    }
+
+    if (column === "volume_multiple" && numeric !== null) {
+        if (numeric < 1.5) return { className: "state-volume-normal", badge: "Normal" };
+        if (numeric < 2.0) return { className: "state-volume-elevated", badge: "Elevated" };
+        if (numeric < 3.0) return { className: "state-volume-spike", badge: "Spike" };
+        return { className: "state-volume-major", badge: "Major Spike" };
+    }
+
+    if (column === "technical_score" && numeric !== null) {
+        if (numeric <= 1) return { className: "state-tech-neutral", badge: "Neutral" };
+        if (numeric <= 4) return { className: "state-tech-constructive", badge: "Constructive" };
+        if (numeric <= 7) return { className: "state-tech-bullish", badge: "Bullish Setup" };
+        return { className: "state-tech-strong", badge: "Strong" };
+    }
+
+    if (column === "risk_level" && typeof value === "string") {
+        const normalized = value.trim().toLowerCase();
+        if (normalized === "low") return { className: "state-risk-low", badge: "Calm Setup" };
+        if (normalized === "moderate") return { className: "state-risk-moderate", badge: "Moderate Risk" };
+        if (normalized === "high") return { className: "state-risk-high", badge: "High Risk" };
+        if (normalized === "very high") return { className: "state-risk-very-high", badge: "Very High Risk" };
+    }
+
+    return null;
 }
 
 function formatValue(column, value) {
@@ -690,7 +856,22 @@ function renderSummaryCards(latestRow) {
         const valueElement = document.createElement("div");
         valueElement.className = "summary-value";
         if (latestRow) {
-            valueElement.innerHTML = formatValue(column, latestRow[column]) || "-";
+            const sourceValue = column === "market_cap" ? marketCapContext.market_cap_formatted : latestRow[column];
+            valueElement.innerHTML = formatValue(column, sourceValue) || "-";
+
+            let state = classifySummaryCardState(column, latestRow[column]);
+            if (column === "market_cap" && marketCapContext.market_cap_class) {
+                state = { className: "", badge: marketCapContext.market_cap_class };
+            }
+            if (state) {
+                if (state.className) {
+                    card.classList.add(state.className);
+                }
+                const badge = document.createElement("span");
+                badge.className = "summary-state-badge";
+                badge.textContent = state.badge;
+                card.appendChild(badge);
+            }
         } else {
             valueElement.textContent = "-";
         }
@@ -699,6 +880,20 @@ function renderSummaryCards(latestRow) {
         card.appendChild(valueElement);
         grid.appendChild(card);
     });
+}
+
+async function loadTickerProfile(ticker) {
+    const response = await fetch(`/api/ticker-profile?ticker=${encodeURIComponent(ticker)}`);
+    const payload = await response.json();
+    if (!response.ok) {
+        marketCapContext = { market_cap_formatted: "Unknown", market_cap_class: "Unknown" };
+        return;
+    }
+
+    marketCapContext = {
+        market_cap_formatted: payload.market_cap_formatted || "Unknown",
+        market_cap_class: payload.market_cap_class || "Unknown",
+    };
 }
 
 function renderDiagnosis(latestRow) {
@@ -1131,9 +1326,11 @@ async function loadDashboardData() {
     setStatus("Loading data...");
     try {
         updateDashboardQueryParams();
+        await loadTickerProfile(ticker);
         await loadLatestSummary(ticker);
         await loadActiveTabTable();
     } catch (error) {
+        marketCapContext = { market_cap_formatted: "Unknown", market_cap_class: "Unknown" };
         renderSummaryCards(null);
         renderDiagnosis(null);
         renderTechnicalSnapshot(null);

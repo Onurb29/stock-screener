@@ -47,20 +47,41 @@
             background: var(--panel-soft);
             border: 1px solid var(--border);
             border-radius: 10px;
-            padding: 12px;
-            margin-bottom: 14px;
+            padding: 8px 10px;
+            margin-bottom: 10px;
+        }
+        .ticker-manager summary {
+            cursor: pointer;
+            color: var(--muted);
+            font-weight: 600;
+            font-size: 13px;
+            list-style: none;
+            user-select: none;
+            margin: 0;
+        }
+        .ticker-manager summary::-webkit-details-marker {
+            display: none;
+        }
+        .ticker-manager summary::before {
+            content: "▸ ";
+        }
+        .ticker-manager[open] summary::before {
+            content: "▾ ";
+        }
+        .ticker-manager-content {
+            margin-top: 8px;
         }
         .manager-form {
             display: grid;
             grid-template-columns: repeat(5, minmax(140px, 1fr));
             gap: 8px;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
         }
         .manager-table-wrap {
             border: 1px solid var(--border);
             border-radius: 8px;
             overflow: auto;
-            max-height: 220px;
+            max-height: 200px;
             background: #101833;
         }
         .manager-table {
@@ -72,7 +93,7 @@
             padding: 8px;
         }
         .manager-status {
-            margin-top: 8px;
+            margin-top: 6px;
             color: var(--muted);
             font-size: 12px;
         }
@@ -248,32 +269,34 @@
             <button id="refresh-button" type="button">Refresh</button>
         </div>
 
-        <div class="ticker-manager">
-            <h3 class="section-title" style="margin-bottom: 8px;">Ticker Management</h3>
-            <form class="manager-form" id="ticker-form">
-                <input id="form-ticker" name="ticker" type="text" placeholder="Ticker (e.g. RKLB)" required>
-                <input id="form-name" name="name" type="text" placeholder="Name">
-                <input id="form-sector" name="sector" type="text" placeholder="Sector">
-                <input id="form-benchmark" name="benchmark" type="text" placeholder="Benchmark (e.g. SPY)">
-                <button type="submit">Add / Update</button>
-            </form>
-            <div class="manager-table-wrap">
-                <table class="manager-table">
-                    <thead>
-                    <tr>
-                        <th>Ticker</th>
-                        <th>Name</th>
-                        <th>Sector</th>
-                        <th>Benchmark</th>
-                        <th>Active</th>
-                        <th>Actions</th>
-                    </tr>
-                    </thead>
-                    <tbody id="manager-table-body"></tbody>
-                </table>
+        <details class="ticker-manager">
+            <summary>Manage Tickers</summary>
+            <div class="ticker-manager-content">
+                <form class="manager-form" id="ticker-form">
+                    <input id="form-ticker" name="ticker" type="text" placeholder="Ticker (e.g. RKLB)" required>
+                    <input id="form-name" name="name" type="text" placeholder="Name">
+                    <input id="form-sector" name="sector" type="text" placeholder="Sector">
+                    <input id="form-benchmark" name="benchmark" type="text" placeholder="Benchmark (e.g. SPY)">
+                    <button type="submit">Add / Update</button>
+                </form>
+                <div class="manager-table-wrap">
+                    <table class="manager-table">
+                        <thead>
+                        <tr>
+                            <th>Ticker</th>
+                            <th>Name</th>
+                            <th>Sector</th>
+                            <th>Benchmark</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                        </thead>
+                        <tbody id="manager-table-body"></tbody>
+                    </table>
+                </div>
+                <div class="manager-status" id="manager-status">Ready</div>
             </div>
-            <div class="manager-status" id="manager-status">Ready</div>
-        </div>
+        </details>
 
         <div class="summary-grid" id="summary-grid"></div>
 
@@ -787,24 +810,13 @@ function renderManagerTable(rows) {
         tr.appendChild(activeCell);
 
         const actionCell = document.createElement("td");
-        const activateButton = document.createElement("button");
-        activateButton.type = "button";
-        activateButton.className = "tiny-button";
-        activateButton.dataset.action = "activate";
-        activateButton.dataset.ticker = row.ticker || "";
-        activateButton.textContent = "Activate";
-        activateButton.disabled = !!row.active;
-        actionCell.appendChild(activateButton);
-
-        const deactivateButton = document.createElement("button");
-        deactivateButton.type = "button";
-        deactivateButton.className = "tiny-button";
-        deactivateButton.style.marginLeft = "6px";
-        deactivateButton.dataset.action = "deactivate";
-        deactivateButton.dataset.ticker = row.ticker || "";
-        deactivateButton.textContent = "Deactivate";
-        deactivateButton.disabled = !row.active;
-        actionCell.appendChild(deactivateButton);
+        const actionButton = document.createElement("button");
+        actionButton.type = "button";
+        actionButton.className = "tiny-button";
+        actionButton.dataset.action = row.active ? "deactivate" : "activate";
+        actionButton.dataset.ticker = row.ticker || "";
+        actionButton.textContent = row.active ? "Deactivate" : "Activate";
+        actionCell.appendChild(actionButton);
 
         tr.appendChild(actionCell);
         tableBody.appendChild(tr);

@@ -31,6 +31,7 @@
             border: 1px solid var(--border);
             border-radius: 12px;
             padding: 18px;
+            position: relative;
         }
         h1 {
             margin: 0 0 12px;
@@ -43,39 +44,75 @@
             flex-wrap: wrap;
             margin-bottom: 16px;
         }
-        .ticker-manager {
+        .manager-trigger {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            z-index: 3;
+        }
+        .manager-trigger button {
+            padding: 8px 12px;
+            font-size: 20px;
+            line-height: 1;
+        }
+        .manager-menu {
+            position: absolute;
+            top: 42px;
+            right: 0;
+            min-width: 170px;
             background: var(--panel-soft);
             border: 1px solid var(--border);
             border-radius: 10px;
-            padding: 8px 10px;
-            margin-bottom: 10px;
+            padding: 6px;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
         }
-        .ticker-manager summary {
-            cursor: pointer;
-            color: var(--muted);
-            font-weight: 600;
-            font-size: 13px;
-            list-style: none;
-            user-select: none;
-            margin: 0;
-        }
-        .ticker-manager summary::-webkit-details-marker {
+        .manager-menu[hidden] {
             display: none;
         }
-        .ticker-manager summary::before {
-            content: "▸ ";
+        .manager-menu button {
+            width: 100%;
+            text-align: left;
+            padding: 8px 10px;
+            margin: 0;
+            border: 0;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--text);
         }
-        .ticker-manager[open] summary::before {
-            content: "▾ ";
+        .manager-menu button:hover {
+            background: rgba(90, 209, 165, 0.12);
         }
-        .ticker-manager-content {
-            margin-top: 8px;
+        .manager-modal {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            background: rgba(0, 0, 0, 0.45);
+            padding: 20px;
         }
-        .manager-form {
-            display: grid;
-            grid-template-columns: repeat(6, minmax(120px, 1fr));
-            gap: 8px;
+        .manager-modal[hidden] {
+            display: none;
+        }
+        .manager-modal-content {
+            background: var(--panel-soft);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px;
+            width: min(1200px, 96vw);
+            max-height: 82vh;
+            overflow: auto;
+        }
+        .manager-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
             margin-bottom: 8px;
+        }
+        .manager-modal-title {
+            margin: 0;
+            font-size: 16px;
         }
         .manager-table-wrap {
             border: 1px solid var(--border);
@@ -97,6 +134,19 @@
             color: var(--muted);
             font-size: 12px;
         }
+        .manager-controls {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 6px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+        .manager-controls label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+        }
         .manager-status.error {
             color: var(--danger);
         }
@@ -110,6 +160,19 @@
             padding: 5px 8px;
             min-width: 30px;
             text-align: center;
+        }
+        .cell-edit {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            width: 100%;
+        }
+        .cell-edit-value {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            min-width: 0;
         }
         select, button {
             background: var(--panel-soft);
@@ -264,6 +327,13 @@
 <div class="container">
     <div class="panel">
         <h1>Stock Screener Dashboard</h1>
+        <div class="manager-trigger">
+            <button id="manage-trigger-button" type="button" title="Manage tickers" aria-label="Manage tickers">⚙</button>
+            <div class="manager-menu" id="manager-menu" hidden>
+                <button id="manager-menu-manage" type="button">Manage Tickers</button>
+                <button id="manager-menu-add" type="button">Add Ticker</button>
+            </div>
+        </div>
         <div class="controls">
             <label for="ticker-select">Ticker</label>
             <select id="ticker-select"></select>
@@ -275,36 +345,6 @@
             </select>
             <button id="refresh-button" type="button">Refresh</button>
         </div>
-
-        <details class="ticker-manager">
-            <summary>Manage Tickers</summary>
-            <div class="ticker-manager-content">
-                <form class="manager-form" id="ticker-form">
-                    <input id="form-ticker" name="ticker" type="text" placeholder="Ticker (e.g. RKLB)" required>
-                    <input id="form-name" name="name" type="text" placeholder="Name">
-                    <input id="form-sector" name="sector" type="text" placeholder="Sector">
-                    <input id="form-benchmark" name="benchmark" type="text" placeholder="Benchmark (e.g. SPY)">
-                    <button type="submit">Add / Update</button>
-                    <button id="clear-form-button" type="button">Clear</button>
-                </form>
-                <div class="manager-table-wrap">
-                    <table class="manager-table">
-                        <thead>
-                        <tr>
-                            <th>Ticker</th>
-                            <th>Name</th>
-                            <th>Sector</th>
-                            <th>Benchmark</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                        </thead>
-                        <tbody id="manager-table-body"></tbody>
-                    </table>
-                </div>
-                <div class="manager-status" id="manager-status">Ready</div>
-            </div>
-        </details>
 
         <div class="summary-grid" id="summary-grid"></div>
 
@@ -341,6 +381,36 @@
                 <button id="next-page" type="button">Next</button>
             </div>
         </div>
+    </div>
+</div>
+<div class="manager-modal" id="manager-modal" hidden>
+    <div class="manager-modal-content">
+        <div class="manager-modal-header">
+            <h2 class="manager-modal-title">Manage Tickers</h2>
+            <button id="manager-modal-close" type="button" aria-label="Close manager">✕</button>
+        </div>
+        <div class="manager-controls">
+            <label for="show-inactive-toggle">
+                <input id="show-inactive-toggle" type="checkbox">
+                Show inactive
+            </label>
+        </div>
+        <div class="manager-table-wrap">
+            <table class="manager-table">
+                <thead>
+                <tr>
+                    <th>Ticker</th>
+                    <th>Name</th>
+                    <th>Sector</th>
+                    <th>Benchmark</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+                </thead>
+                <tbody id="manager-table-body"></tbody>
+            </table>
+        </div>
+        <div class="manager-status" id="manager-status">Ready</div>
     </div>
 </div>
 <script>
@@ -433,6 +503,7 @@ let currentPage = 1;
 const rowsPerPage = 25;
 let latestSummaryRows = [];
 let currentRange = validRanges.has(defaultRangeFromServer) ? defaultRangeFromServer : "90d";
+let showInactiveTickers = false;
 
 function setStatus(message, isError = false) {
     const status = document.getElementById("status");
@@ -794,7 +865,9 @@ function renderManagerTable(rows) {
     const tableBody = document.getElementById("manager-table-body");
     tableBody.innerHTML = "";
 
-    rows.forEach((row) => {
+    const visibleRows = showInactiveTickers ? rows : rows.filter((row) => !!row.active);
+
+    visibleRows.forEach((row) => {
         const tr = document.createElement("tr");
 
         const tickerCell = document.createElement("td");
@@ -802,15 +875,15 @@ function renderManagerTable(rows) {
         tr.appendChild(tickerCell);
 
         const nameCell = document.createElement("td");
-        nameCell.textContent = row.name || "";
+        nameCell.innerHTML = renderEditableCell(row, "name");
         tr.appendChild(nameCell);
 
         const sectorCell = document.createElement("td");
-        sectorCell.textContent = row.sector || "";
+        sectorCell.innerHTML = renderEditableCell(row, "sector");
         tr.appendChild(sectorCell);
 
         const benchmarkCell = document.createElement("td");
-        benchmarkCell.textContent = row.benchmark || "";
+        benchmarkCell.innerHTML = renderEditableCell(row, "benchmark");
         tr.appendChild(benchmarkCell);
 
         const activeCell = document.createElement("td");
@@ -818,19 +891,6 @@ function renderManagerTable(rows) {
         tr.appendChild(activeCell);
 
         const actionCell = document.createElement("td");
-        const editButton = document.createElement("button");
-        editButton.type = "button";
-        editButton.className = "tiny-button icon-button";
-        editButton.dataset.action = "edit";
-        editButton.dataset.ticker = row.ticker || "";
-        editButton.dataset.name = row.name || "";
-        editButton.dataset.sector = row.sector || "";
-        editButton.dataset.benchmark = row.benchmark || "";
-        editButton.textContent = "✎";
-        editButton.title = "Edit";
-        editButton.setAttribute("aria-label", "Edit");
-        actionCell.appendChild(editButton);
-
         const actionButton = document.createElement("button");
         actionButton.type = "button";
         const isActive = !!row.active;
@@ -846,6 +906,59 @@ function renderManagerTable(rows) {
         tr.appendChild(actionCell);
         tableBody.appendChild(tr);
     });
+}
+
+function renderEditableCell(row, column) {
+    const rawValue = row[column] || "";
+    const value = rawValue === "" ? "-" : rawValue;
+    const ticker = row.ticker || "";
+    return `
+        <span class="cell-edit">
+            <span class="cell-edit-value">${value}</span>
+            <button
+                type="button"
+                class="tiny-button icon-button"
+                data-action="edit-cell"
+                data-column="${column}"
+                data-ticker="${ticker}"
+                title="Edit ${column}"
+                aria-label="Edit ${column}"
+            >✎</button>
+        </span>
+    `;
+}
+
+async function addTickerRow() {
+    const nextTickerRaw = window.prompt("New ticker symbol (required):", "");
+    if (nextTickerRaw === null) {
+        return;
+    }
+
+    const nextTicker = nextTickerRaw.trim().toUpperCase();
+    if (!nextTicker) {
+        setManagerStatus("Ticker is required.", true);
+        return;
+    }
+
+    setManagerStatus(`Adding ${nextTicker}...`);
+    const response = await fetch("/api/tickers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            ticker: nextTicker,
+            name: "",
+            sector: "",
+            benchmark: "",
+        }),
+    });
+    const payload = await response.json();
+    if (!response.ok) {
+        setManagerStatus(payload.error || "Failed to add ticker.", true);
+        return;
+    }
+
+    setManagerStatus(`Added ${payload.ticker}.`);
+    await refreshDashboardState(payload.ticker);
 }
 
 async function loadTickerManager() {
@@ -874,53 +987,57 @@ async function refreshDashboardState(preferredTicker = null) {
     }
 }
 
-async function submitTickerForm(event) {
-    event.preventDefault();
-    const tickerInput = document.getElementById("form-ticker");
-    const nameInput = document.getElementById("form-name");
-    const sectorInput = document.getElementById("form-sector");
-    const benchmarkInput = document.getElementById("form-benchmark");
+async function editTickerCell(button) {
+    const originalTicker = (button.dataset.ticker || "").toUpperCase();
+    const column = button.dataset.column;
+    if (!originalTicker || !column) {
+        return;
+    }
 
-    const ticker = tickerInput.value.trim().toUpperCase();
-    if (!ticker) {
+    const response = await fetch("/api/tickers");
+    const payload = await response.json();
+    const row = (payload.rows || []).find((item) => item.ticker === originalTicker);
+    if (!row) {
+        setManagerStatus(`Ticker ${originalTicker} not found.`, true);
+        return;
+    }
+
+    const currentValue = row[column] || "";
+    const nextValue = window.prompt(`Update ${column} for ${originalTicker}:`, String(currentValue));
+    if (nextValue === null) {
+        return;
+    }
+
+    const updatedRow = {
+        ticker: column === "ticker" ? nextValue.trim().toUpperCase() : (row.ticker || "").trim().toUpperCase(),
+        name: column === "name" ? nextValue.trim() : (row.name || ""),
+        sector: column === "sector" ? nextValue.trim() : (row.sector || ""),
+        benchmark: column === "benchmark" ? nextValue.trim() : (row.benchmark || ""),
+    };
+
+    if (!updatedRow.ticker) {
         setManagerStatus("Ticker is required.", true);
         return;
     }
-    const benchmark = benchmarkInput.value.trim();
 
-    setManagerStatus("Saving ticker...");
-    const response = await fetch("/api/tickers", {
+    setManagerStatus(`Saving ${updatedRow.ticker}...`);
+    const saveResponse = await fetch("/api/tickers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            ticker,
-            name: nameInput.value,
-            sector: sectorInput.value,
-            benchmark,
-        }),
+        body: JSON.stringify(updatedRow),
     });
-    const payload = await response.json();
-    if (!response.ok) {
-        setManagerStatus(payload.error || "Failed to save ticker.", true);
+    const savePayload = await saveResponse.json();
+    if (!saveResponse.ok) {
+        setManagerStatus(savePayload.error || "Failed to save ticker.", true);
         return;
     }
 
-    event.target.reset();
-    setManagerStatus(`Saved ${payload.ticker}.`);
-    await refreshDashboardState(payload.ticker);
-}
+    if (originalTicker !== updatedRow.ticker) {
+        await fetch(`/api/tickers/${encodeURIComponent(originalTicker)}/deactivate`, { method: "POST" });
+    }
 
-function populateTickerFormFromRow(button) {
-    document.getElementById("form-ticker").value = button.dataset.ticker || "";
-    document.getElementById("form-name").value = button.dataset.name || "";
-    document.getElementById("form-sector").value = button.dataset.sector || "";
-    document.getElementById("form-benchmark").value = button.dataset.benchmark || "";
-    setManagerStatus(`Editing ${button.dataset.ticker || "ticker"}.`);
-}
-
-function clearTickerForm() {
-    document.getElementById("ticker-form").reset();
-    setManagerStatus("Form cleared.");
+    setManagerStatus(`Saved ${updatedRow.ticker}.`);
+    await refreshDashboardState(updatedRow.ticker);
 }
 
 async function toggleTickerState(action, ticker) {
@@ -1053,26 +1170,18 @@ document.getElementById("range-select").addEventListener("change", (event) => {
     loadDashboardData();
 });
 
-document.getElementById("ticker-form").addEventListener("submit", (event) => {
-    submitTickerForm(event);
-});
-
 document.getElementById("manager-table-body").addEventListener("click", (event) => {
     const button = event.target.closest("button[data-action]");
     if (!button) {
         return;
     }
     const action = button.dataset.action;
-    if (action === "edit") {
-        populateTickerFormFromRow(button);
+    if (action === "edit-cell") {
+        editTickerCell(button);
         return;
     }
     const ticker = button.dataset.ticker;
     toggleTickerState(action, ticker);
-});
-
-document.getElementById("clear-form-button").addEventListener("click", () => {
-    clearTickerForm();
 });
 
 document.getElementById("prev-page").addEventListener("click", () => {
@@ -1083,6 +1192,45 @@ document.getElementById("prev-page").addEventListener("click", () => {
 document.getElementById("next-page").addEventListener("click", () => {
     currentPage += 1;
     renderTablePage();
+});
+
+document.getElementById("show-inactive-toggle").addEventListener("change", (event) => {
+    showInactiveTickers = !!event.target.checked;
+    loadTickerManager();
+});
+
+document.getElementById("manage-trigger-button").addEventListener("click", () => {
+    const menu = document.getElementById("manager-menu");
+    menu.hidden = !menu.hidden;
+});
+
+document.getElementById("manager-menu-add").addEventListener("click", () => {
+    document.getElementById("manager-menu").hidden = true;
+    addTickerRow();
+});
+
+document.getElementById("manager-menu-manage").addEventListener("click", async () => {
+    document.getElementById("manager-menu").hidden = true;
+    await loadTickerManager();
+    document.getElementById("manager-modal").hidden = false;
+});
+
+document.getElementById("manager-modal-close").addEventListener("click", () => {
+    document.getElementById("manager-modal").hidden = true;
+});
+
+document.getElementById("manager-modal").addEventListener("click", (event) => {
+    if (event.target.id === "manager-modal") {
+        document.getElementById("manager-modal").hidden = true;
+    }
+});
+
+document.addEventListener("click", (event) => {
+    const trigger = document.getElementById("manage-trigger-button");
+    const menu = document.getElementById("manager-menu");
+    if (!trigger.contains(event.target) && !menu.contains(event.target)) {
+        menu.hidden = true;
+    }
 });
 
 initializeDashboard();

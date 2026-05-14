@@ -199,6 +199,12 @@
         <div class="controls">
             <label for="ticker-select">Ticker</label>
             <select id="ticker-select"></select>
+            <label for="range-select">Range</label>
+            <select id="range-select">
+                <option value="30d">Last 30 days</option>
+                <option value="90d">Last 90 days</option>
+                <option value="all">All</option>
+            </select>
             <button id="refresh-button" type="button">Refresh</button>
         </div>
 
@@ -246,6 +252,8 @@ const tabConfig = [
     { key: "technical-setups", label: "Technical Setups" },
     { key: "raw-latest-row", label: "Raw Latest Row" },
 ];
+const validRanges = new Set(["30d", "90d", "all"]);
+const defaultRangeFromServer = "{{ initial_range | default('90d') }}";
 
 const endpointMap = {
     "trade-signals": "trade-signals",
@@ -326,11 +334,33 @@ let sortDirection = "asc";
 let currentPage = 1;
 const rowsPerPage = 25;
 let latestSummaryRows = [];
+let currentRange = validRanges.has(defaultRangeFromServer) ? defaultRangeFromServer : "90d";
 
 function setStatus(message, isError = false) {
     const status = document.getElementById("status");
     status.textContent = message;
     status.classList.toggle("error", isError);
+}
+
+function normalizeRange(value) {
+    if (typeof value !== "string") {
+        return "90d";
+    }
+    const normalized = value.trim().toLowerCase();
+    return validRanges.has(normalized) ? normalized : "90d";
+}
+
+function updateDashboardQueryParams() {
+    const ticker = document.getElementById("ticker-select").value;
+    const params = new URLSearchParams(window.location.search);
+    params.set("range", currentRange);
+    if (ticker) {
+        params.set("ticker", ticker);
+    } else {
+        params.delete("ticker");
+    }
+    const newUrl = `${window.location.pathname}?${params.toString()}`;
+    window.history.replaceState({}, "", newUrl);
 }
 
 function parseNumber(value) {
@@ -632,6 +662,16 @@ async function loadTickerOptions() {
         select.appendChild(item);
     });
 
+    const params = new URLSearchParams(window.location.search);
+    const requestedTicker = params.get("ticker");
+    if (requestedTicker) {
+        const normalizedTicker = requestedTicker.toUpperCase();
+        const matchingOption = options.find((option) => option.value === normalizedTicker);
+        if (matchingOption) {
+            select.value = normalizedTicker;
+        }
+    }
+
     return true;
 }
 
@@ -668,7 +708,9 @@ async function loadActiveTabTable() {
             rows = latestSummaryRows;
         } else {
             const endpoint = endpointMap[activeTab];
-            const response = await fetch(`/api/reports/${endpoint}?ticker=${encodeURIComponent(ticker)}`);
+            const response = await fetch(
+                `/api/reports/${endpoint}?ticker=${encodeURIComponent(ticker)}&range=${encodeURIComponent(currentRange)}`
+            );
             const payload = await response.json();
             if (!response.ok) {
                 throw new Error(payload.error || "Failed to load report table.");
@@ -681,7 +723,7 @@ async function loadActiveTabTable() {
         currentColumns = whitelisted.columns;
         currentPage = 1;
         renderTablePage();
-        setStatus(`Showing ${activeTab.replaceAll("-", " ")} for ${ticker}.`);
+        setStatus(`Showing ${activeTab.replaceAll("-", " ")} for ${ticker} (${currentRange}).`);
     } catch (error) {
         currentRows = [];
         currentColumns = [];
@@ -701,6 +743,7 @@ async function loadDashboardData() {
 
     setStatus("Loading data...");
     try {
+        updateDashboardQueryParams();
         await loadLatestSummary(ticker);
         await loadActiveTabTable();
     } catch (error) {
@@ -717,6 +760,10 @@ async function loadDashboardData() {
 async function initializeDashboard() {
     renderTabs();
     try {
+        const params = new URLSearchParams(window.location.search);
+        currentRange = normalizeRange(params.get("range") || defaultRangeFromServer);
+        document.getElementById("range-select").value = currentRange;
+
         const hasTickers = await loadTickerOptions();
         if (hasTickers) {
             await loadDashboardData();
@@ -731,6 +778,11 @@ document.getElementById("refresh-button").addEventListener("click", () => {
 });
 
 document.getElementById("ticker-select").addEventListener("change", () => {
+    loadDashboardData();
+});
+
+document.getElementById("range-select").addEventListener("change", (event) => {
+    currentRange = normalizeRange(event.target.value);
     loadDashboardData();
 });
 

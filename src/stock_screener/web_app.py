@@ -16,6 +16,10 @@ PERIOD = "2y"
 LOOKBACK_DAYS = 20
 DEFAULT_BENCHMARK_TICKER = "SPY"
 DEFAULT_BENCHMARK_NAME = "spy"
+DEFAULT_RANGE = "90d"
+VALID_RANGES = {"30d", "90d", "all"}
+RANGE_DAYS = {"30d": 30, "90d": 90}
+RANGE_FILTERED_TABLES = {"trade_signals", "watchlist_signals", "technical_setups"}
 
 
 def clean_json_value(value):
@@ -73,17 +77,51 @@ def _build_tables_for_ticker(ticker: str) -> dict[str, pd.DataFrame]:
     return build_combined_report_tables(combined_data)
 
 
+def _normalize_range(range_value: str | None) -> str:
+    if range_value is None:
+        return DEFAULT_RANGE
+
+    normalized = range_value.lower().strip()
+    if normalized in VALID_RANGES:
+        return normalized
+
+    return DEFAULT_RANGE
+
+
+def _filter_table_by_range(dataframe: pd.DataFrame, range_value: str) -> pd.DataFrame:
+    if dataframe.empty or range_value == "all":
+        return dataframe
+
+    if "date" not in dataframe.columns:
+        return dataframe
+
+    days = RANGE_DAYS.get(range_value)
+    if days is None:
+        return dataframe
+
+    date_series = pd.to_datetime(dataframe["date"], errors="coerce")
+    max_date = date_series.max()
+    if pd.isna(max_date):
+        return dataframe
+
+    cutoff = max_date - pd.Timedelta(days=days)
+    filtered = dataframe.loc[date_series >= cutoff]
+    return filtered.reset_index(drop=True)
+
+
 def create_app() -> Flask:
     app = Flask(__name__)
     initialize_database()
 
     @app.get("/")
     def dashboard_home():
-        return render_template("dashboard.html")
+        selected_range = _normalize_range(request.args.get("range", type=str))
+        return render_template("dashboard.html", initial_range=selected_range)
 
     @app.get("/dashboard")
     def dashboard():
-        return render_template("dashboard.html")
+        selected_range = _normalize_range(request.args.get("range", type=str))
+        return render_template("dashboard.html", initial_range=selected_range)
 
     @app.get("/api/tickers/options")
     def get_ticker_options():
@@ -95,6 +133,7 @@ def create_app() -> Flask:
         ticker = request.args.get("ticker", type=str)
         if not ticker:
             return jsonify({"error": "Query parameter 'ticker' is required."}), 400
+        selected_range = _normalize_range(request.args.get("range", type=str))
 
         normalized_ticker = ticker.upper()
         options = list_active_ticker_options()
@@ -115,6 +154,8 @@ def create_app() -> Flask:
         try:
             tables = _build_tables_for_ticker(normalized_ticker)
             table = tables.get(table_key, pd.DataFrame())
+            if table_key in RANGE_FILTERED_TABLES:
+                table = _filter_table_by_range(table, selected_range)
         except Exception as error:
             return jsonify({"error": str(error)}), 500
 
@@ -122,6 +163,7 @@ def create_app() -> Flask:
             {
                 "ticker": normalized_ticker,
                 "table": table_key,
+                "range": selected_range,
                 "rows": dataframe_to_records(table),
             }
         )

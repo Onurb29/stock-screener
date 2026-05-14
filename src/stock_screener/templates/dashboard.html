@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Stock Screener Dashboard</title>
+    <style>
+        :root {
+            --bg: #0b1020;
+            --panel: #131a2b;
+            --panel-soft: #18213a;
+            --text: #e6ecff;
+            --muted: #9aa7cf;
+            --accent: #5ad1a5;
+            --danger: #ff8080;
+            --border: #273252;
+        }
+        body {
+            margin: 0;
+            font-family: "Avenir Next", "Segoe UI", sans-serif;
+            background: linear-gradient(135deg, #0b1020, #141c34);
+            color: var(--text);
+        }
+        .container {
+            width: min(1800px, 96vw);
+            margin: 24px auto;
+            padding: 0 12px;
+        }
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px;
+        }
+        h1 {
+            margin: 0 0 12px;
+            font-size: 28px;
+        }
+        .controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        select, button {
+            background: var(--panel-soft);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 14px;
+        }
+        button {
+            cursor: pointer;
+        }
+        button.active {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(180px, 1fr));
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .summary-card {
+            background: var(--panel-soft);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px;
+        }
+        .summary-label {
+            color: var(--muted);
+            font-size: 12px;
+            margin-bottom: 5px;
+        }
+        .summary-value {
+            font-size: 18px;
+            font-weight: 600;
+        }
+        .diagnosis-panel {
+            background: var(--panel-soft);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+        .diagnosis-title {
+            margin: 0 0 8px;
+            font-size: 16px;
+        }
+        .diagnosis-row {
+            margin: 6px 0;
+            color: var(--text);
+            line-height: 1.4;
+        }
+        .diagnosis-row strong {
+            color: var(--muted);
+        }
+        .section-title {
+            margin: 0 0 8px;
+            font-size: 15px;
+            color: var(--muted);
+        }
+        .tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .status {
+            margin: 10px 0;
+            color: var(--muted);
+        }
+        .status.error {
+            color: var(--danger);
+        }
+        .table-wrap {
+            overflow: auto;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #0f1630;
+            min-height: 220px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 1200px;
+        }
+        table.compact {
+            min-width: 100%;
+        }
+        th, td {
+            padding: 10px;
+            border-bottom: 1px solid #202c4f;
+            text-align: left;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+        th {
+            background: #152142;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            cursor: pointer;
+            user-select: none;
+        }
+        th.sort-active {
+            color: var(--accent);
+        }
+        .footer-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+            color: var(--muted);
+        }
+        .pager {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .pager button[disabled] {
+            opacity: 0.45;
+            cursor: default;
+        }
+        .empty {
+            padding: 14px;
+            color: var(--muted);
+        }
+        .badge {
+            border-radius: 999px;
+            padding: 2px 8px;
+            font-size: 12px;
+            font-weight: 600;
+            display: inline-block;
+        }
+        .badge.yes {
+            background: rgba(90, 209, 165, 0.18);
+            color: #88f0ca;
+        }
+        .badge.no {
+            background: rgba(255, 128, 128, 0.18);
+            color: #ffb2b2;
+        }
+        @media (max-width: 1100px) {
+            .summary-grid {
+                grid-template-columns: repeat(2, minmax(160px, 1fr));
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="panel">
+        <h1>Stock Screener Dashboard</h1>
+        <div class="controls">
+            <label for="ticker-select">Ticker</label>
+            <select id="ticker-select"></select>
+            <button id="refresh-button" type="button">Refresh</button>
+        </div>
+
+        <div class="summary-grid" id="summary-grid"></div>
+
+        <div class="diagnosis-panel">
+            <h2 class="diagnosis-title">Machine Diagnosis</h2>
+            <div class="diagnosis-row"><strong>What Matters:</strong> <span id="diag-what-matters">-</span></div>
+            <div class="diagnosis-row"><strong>Why:</strong> <span id="diag-why">-</span></div>
+            <div class="diagnosis-row"><strong>Watch Next:</strong> <span id="diag-watch-next">-</span></div>
+        </div>
+
+        <h3 class="section-title">Technical Snapshot</h3>
+        <div class="table-wrap" style="margin-bottom: 12px; min-height: 120px;">
+            <div class="empty" id="snapshot-empty" hidden>No snapshot data.</div>
+            <table class="compact" id="snapshot-table" hidden>
+                <thead id="snapshot-head"></thead>
+                <tbody id="snapshot-body"></tbody>
+            </table>
+        </div>
+
+        <div class="tabs" id="tabs"></div>
+        <div class="status" id="status">Loading...</div>
+        <div class="table-wrap">
+            <div class="empty" id="empty-message" hidden>No rows to display.</div>
+            <table id="data-table" hidden>
+                <thead id="table-head"></thead>
+                <tbody id="table-body"></tbody>
+            </table>
+        </div>
+        <div class="footer-controls">
+            <div id="row-count">0 rows</div>
+            <div class="pager">
+                <button id="prev-page" type="button">Previous</button>
+                <span id="page-indicator">Page 1 / 1</span>
+                <button id="next-page" type="button">Next</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+const tabConfig = [
+    { key: "trade-signals", label: "Trade Signals" },
+    { key: "watchlist-signals", label: "Watchlist Signals" },
+    { key: "technical-setups", label: "Technical Setups" },
+    { key: "raw-latest-row", label: "Raw Latest Row" },
+];
+
+const endpointMap = {
+    "trade-signals": "trade-signals",
+    "watchlist-signals": "watchlist-signals",
+    "technical-setups": "technical-setups",
+    "raw-latest-row": "latest-summary",
+};
+
+const summaryFields = [
+    ["Close", "Close"],
+    ["price_change_pct", "Price Change"],
+    ["volume_multiple", "Volume Multiple"],
+    ["rsi_14", "RSI (14)"],
+    ["relative_strength_20d", "RS 20d"],
+    ["technical_score", "Technical Score"],
+    ["technical_rating", "Technical Rating"],
+    ["risk_level", "Risk Level"],
+];
+
+const technicalSnapshotColumns = [
+    "date",
+    "ticker",
+    "Close",
+    "Volume",
+    "volume_multiple",
+    "price_change_pct",
+    "rsi_14",
+    "stoch_rsi_k",
+    "atr_14_pct",
+    "macd_bullish",
+    "obv_trend",
+    "breakout_20d",
+    "breakout_50d",
+    "relative_strength_20d",
+];
+
+const tabColumnWhitelist = {
+    "trade-signals": [
+        "date", "ticker", "Close", "Volume", "volume_multiple", "price_change_pct",
+        "volume_signal", "pressure_signal", "setup_signal"
+    ],
+    "watchlist-signals": [
+        "date", "ticker", "Close", "Volume", "volume_multiple", "price_change_pct",
+        "volume_signal", "pressure_signal", "setup_signal", "market_phase",
+        "recent_absorption_count", "range_10d_pct"
+    ],
+    "technical-setups": [
+        "date", "ticker", "Close", "rsi_14", "stoch_rsi_k", "atr_14_pct",
+        "new_breakout_20d", "new_breakout_50d", "macd_bullish_cross",
+        "obv_trend_turn_positive", "strong_relative_strength_turn_positive",
+        "relative_strength_20d", "technical_score", "technical_rating"
+    ],
+    "raw-latest-row": [
+        "date", "ticker", "Close", "Volume", "volume_multiple", "price_change_pct",
+        "volume_signal", "pressure_signal", "setup_signal", "market_phase",
+        "rsi_14", "stoch_rsi_k", "atr_14_pct", "macd_bullish", "obv_trend",
+        "breakout_20d", "breakout_50d", "relative_strength_20d", "technical_score",
+        "technical_rating", "risk_score", "risk_level", "what_matters", "why", "watch_next"
+    ],
+};
+
+const percentageColumns = new Set([
+    "price_change_pct",
+    "rsi_14",
+    "relative_strength_20d",
+    "stoch_rsi_k",
+    "atr_14_pct",
+    "range_10d_pct",
+]);
+
+const priceColumns = new Set(["Close"]);
+
+let activeTab = tabConfig[0].key;
+let currentRows = [];
+let currentColumns = [];
+let sortColumn = null;
+let sortDirection = "asc";
+let currentPage = 1;
+const rowsPerPage = 25;
+let latestSummaryRows = [];
+
+function setStatus(message, isError = false) {
+    const status = document.getElementById("status");
+    status.textContent = message;
+    status.classList.toggle("error", isError);
+}
+
+function parseNumber(value) {
+    const numeric = Number(value);
+    return Number.isFinite(numeric) ? numeric : null;
+}
+
+function formatValue(column, value) {
+    if (value === null || value === undefined || value === "") {
+        return "";
+    }
+
+    if (typeof value === "boolean") {
+        const badgeType = value ? "yes" : "no";
+        const label = value ? "Yes" : "No";
+        return `<span class="badge ${badgeType}">${label}</span>`;
+    }
+
+    const numeric = parseNumber(value);
+
+    if (column === "volume_multiple" && numeric !== null) {
+        return `${numeric.toFixed(2)}x`;
+    }
+
+    if (percentageColumns.has(column) && numeric !== null) {
+        return `${numeric.toFixed(2)}%`;
+    }
+
+    if (priceColumns.has(column) && numeric !== null) {
+        return numeric.toFixed(2);
+    }
+
+    if (numeric !== null && Number.isInteger(numeric)) {
+        return numeric.toLocaleString();
+    }
+
+    return String(value);
+}
+
+function normalizeForSort(value) {
+    if (value === null || value === undefined || value === "") {
+        return "";
+    }
+
+    if (typeof value === "boolean") {
+        return value ? 1 : 0;
+    }
+
+    const numberValue = Number(value);
+    if (!Number.isNaN(numberValue) && String(value).trim() !== "") {
+        return numberValue;
+    }
+
+    const dateValue = Date.parse(value);
+    if (!Number.isNaN(dateValue) && typeof value === "string") {
+        return dateValue;
+    }
+
+    return String(value).toLowerCase();
+}
+
+function sortRows(rows) {
+    if (!sortColumn) {
+        return rows;
+    }
+
+    const sorted = [...rows].sort((leftRow, rightRow) => {
+        const leftValue = normalizeForSort(leftRow[sortColumn]);
+        const rightValue = normalizeForSort(rightRow[sortColumn]);
+
+        if (leftValue < rightValue) {
+            return sortDirection === "asc" ? -1 : 1;
+        }
+        if (leftValue > rightValue) {
+            return sortDirection === "asc" ? 1 : -1;
+        }
+        return 0;
+    });
+    return sorted;
+}
+
+function updatePager(totalRows) {
+    const pageCount = Math.max(1, Math.ceil(totalRows / rowsPerPage));
+    if (currentPage > pageCount) {
+        currentPage = pageCount;
+    }
+
+    document.getElementById("page-indicator").textContent = `Page ${currentPage} / ${pageCount}`;
+    document.getElementById("row-count").textContent = `${totalRows} rows`;
+    document.getElementById("prev-page").disabled = currentPage <= 1;
+    document.getElementById("next-page").disabled = currentPage >= pageCount;
+}
+
+function renderTabs() {
+    const tabsContainer = document.getElementById("tabs");
+    tabsContainer.innerHTML = "";
+    tabConfig.forEach((tab) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = tab.label;
+        if (tab.key === activeTab) {
+            button.classList.add("active");
+        }
+        button.addEventListener("click", () => {
+            activeTab = tab.key;
+            sortColumn = null;
+            sortDirection = "asc";
+            currentPage = 1;
+            renderTabs();
+            loadActiveTabTable();
+        });
+        tabsContainer.appendChild(button);
+    });
+}
+
+function applyColumnWhitelist(rows) {
+    if (!rows.length) {
+        return { columns: [], filteredRows: [] };
+    }
+
+    const preferredColumns = tabColumnWhitelist[activeTab] || [];
+    const availableColumns = Object.keys(rows[0]);
+    const columns = preferredColumns.filter((column) => availableColumns.includes(column));
+
+    if (!columns.length) {
+        return { columns: availableColumns, filteredRows: rows };
+    }
+
+    const filteredRows = rows.map((row) => {
+        const filteredRow = {};
+        columns.forEach((column) => {
+            filteredRow[column] = row[column];
+        });
+        return filteredRow;
+    });
+
+    return { columns, filteredRows };
+}
+
+function renderSummaryCards(latestRow) {
+    const grid = document.getElementById("summary-grid");
+    grid.innerHTML = "";
+
+    summaryFields.forEach(([column, label]) => {
+        const card = document.createElement("div");
+        card.className = "summary-card";
+
+        const labelElement = document.createElement("div");
+        labelElement.className = "summary-label";
+        labelElement.textContent = label;
+
+        const valueElement = document.createElement("div");
+        valueElement.className = "summary-value";
+        if (latestRow) {
+            valueElement.innerHTML = formatValue(column, latestRow[column]) || "-";
+        } else {
+            valueElement.textContent = "-";
+        }
+
+        card.appendChild(labelElement);
+        card.appendChild(valueElement);
+        grid.appendChild(card);
+    });
+}
+
+function renderDiagnosis(latestRow) {
+    const whatMatters = latestRow?.what_matters || "-";
+    const why = latestRow?.why || "-";
+    const watchNext = latestRow?.watch_next || "-";
+
+    document.getElementById("diag-what-matters").textContent = whatMatters;
+    document.getElementById("diag-why").textContent = why;
+    document.getElementById("diag-watch-next").textContent = watchNext;
+}
+
+function renderTechnicalSnapshot(latestRow) {
+    const table = document.getElementById("snapshot-table");
+    const emptyMessage = document.getElementById("snapshot-empty");
+    const head = document.getElementById("snapshot-head");
+    const body = document.getElementById("snapshot-body");
+
+    head.innerHTML = "";
+    body.innerHTML = "";
+
+    if (!latestRow) {
+        table.hidden = true;
+        emptyMessage.hidden = false;
+        return;
+    }
+
+    const columns = technicalSnapshotColumns.filter(
+        (column) => Object.prototype.hasOwnProperty.call(latestRow, column)
+    );
+    if (!columns.length) {
+        table.hidden = true;
+        emptyMessage.hidden = false;
+        return;
+    }
+
+    const headerRow = document.createElement("tr");
+    columns.forEach((column) => {
+        const th = document.createElement("th");
+        th.textContent = column;
+        headerRow.appendChild(th);
+    });
+    head.appendChild(headerRow);
+
+    const rowElement = document.createElement("tr");
+    columns.forEach((column) => {
+        const td = document.createElement("td");
+        td.innerHTML = formatValue(column, latestRow[column]);
+        rowElement.appendChild(td);
+    });
+    body.appendChild(rowElement);
+
+    emptyMessage.hidden = true;
+    table.hidden = false;
+}
+
+function renderTablePage() {
+    const table = document.getElementById("data-table");
+    const emptyMessage = document.getElementById("empty-message");
+    const head = document.getElementById("table-head");
+    const body = document.getElementById("table-body");
+
+    head.innerHTML = "";
+    body.innerHTML = "";
+
+    const sortedRows = sortRows(currentRows);
+    const totalRows = sortedRows.length;
+    updatePager(totalRows);
+
+    if (!totalRows || !currentColumns.length) {
+        table.hidden = true;
+        emptyMessage.hidden = false;
+        return;
+    }
+
+    emptyMessage.hidden = true;
+    table.hidden = false;
+
+    const pageStart = (currentPage - 1) * rowsPerPage;
+    const pageEnd = pageStart + rowsPerPage;
+    const pageRows = sortedRows.slice(pageStart, pageEnd);
+
+    const headerRow = document.createElement("tr");
+    currentColumns.forEach((column) => {
+        const th = document.createElement("th");
+        const isSorted = sortColumn === column;
+        const sortIndicator = isSorted ? (sortDirection === "asc" ? " ▲" : " ▼") : "";
+        th.textContent = `${column}${sortIndicator}`;
+        if (isSorted) {
+            th.classList.add("sort-active");
+        }
+        th.addEventListener("click", () => {
+            if (sortColumn === column) {
+                sortDirection = sortDirection === "asc" ? "desc" : "asc";
+            } else {
+                sortColumn = column;
+                sortDirection = "asc";
+            }
+            currentPage = 1;
+            renderTablePage();
+        });
+        headerRow.appendChild(th);
+    });
+    head.appendChild(headerRow);
+
+    pageRows.forEach((row) => {
+        const tr = document.createElement("tr");
+        currentColumns.forEach((column) => {
+            const td = document.createElement("td");
+            td.innerHTML = formatValue(column, row[column]);
+            tr.appendChild(td);
+        });
+        body.appendChild(tr);
+    });
+}
+
+async function loadTickerOptions() {
+    const response = await fetch("/api/tickers/options");
+    if (!response.ok) {
+        throw new Error("Could not load ticker options.");
+    }
+
+    const options = await response.json();
+    const select = document.getElementById("ticker-select");
+    select.innerHTML = "";
+
+    if (!options.length) {
+        setStatus("No active tickers in watchlist.", true);
+        return false;
+    }
+
+    options.forEach((option) => {
+        const item = document.createElement("option");
+        item.value = option.value;
+        item.textContent = option.label;
+        select.appendChild(item);
+    });
+
+    return true;
+}
+
+async function loadLatestSummary(ticker) {
+    const response = await fetch(`/api/reports/latest-summary?ticker=${encodeURIComponent(ticker)}`);
+    const payload = await response.json();
+    if (!response.ok) {
+        throw new Error(payload.error || "Failed to load latest summary.");
+    }
+
+    latestSummaryRows = payload.rows || [];
+    const latestRow = latestSummaryRows[0] || null;
+
+    renderSummaryCards(latestRow);
+    renderDiagnosis(latestRow);
+    renderTechnicalSnapshot(latestRow);
+}
+
+async function loadActiveTabTable() {
+    const select = document.getElementById("ticker-select");
+    const ticker = select.value;
+
+    if (!ticker) {
+        currentRows = [];
+        currentColumns = [];
+        renderTablePage();
+        setStatus("Select a ticker to load data.");
+        return;
+    }
+
+    try {
+        let rows;
+        if (activeTab === "raw-latest-row") {
+            rows = latestSummaryRows;
+        } else {
+            const endpoint = endpointMap[activeTab];
+            const response = await fetch(`/api/reports/${endpoint}?ticker=${encodeURIComponent(ticker)}`);
+            const payload = await response.json();
+            if (!response.ok) {
+                throw new Error(payload.error || "Failed to load report table.");
+            }
+            rows = payload.rows || [];
+        }
+
+        const whitelisted = applyColumnWhitelist(rows);
+        currentRows = whitelisted.filteredRows;
+        currentColumns = whitelisted.columns;
+        currentPage = 1;
+        renderTablePage();
+        setStatus(`Showing ${activeTab.replaceAll("-", " ")} for ${ticker}.`);
+    } catch (error) {
+        currentRows = [];
+        currentColumns = [];
+        renderTablePage();
+        setStatus(error.message, true);
+    }
+}
+
+async function loadDashboardData() {
+    const select = document.getElementById("ticker-select");
+    const ticker = select.value;
+
+    if (!ticker) {
+        setStatus("Select a ticker to load data.");
+        return;
+    }
+
+    setStatus("Loading data...");
+    try {
+        await loadLatestSummary(ticker);
+        await loadActiveTabTable();
+    } catch (error) {
+        renderSummaryCards(null);
+        renderDiagnosis(null);
+        renderTechnicalSnapshot(null);
+        currentRows = [];
+        currentColumns = [];
+        renderTablePage();
+        setStatus(error.message, true);
+    }
+}
+
+async function initializeDashboard() {
+    renderTabs();
+    try {
+        const hasTickers = await loadTickerOptions();
+        if (hasTickers) {
+            await loadDashboardData();
+        }
+    } catch (error) {
+        setStatus(error.message, true);
+    }
+}
+
+document.getElementById("refresh-button").addEventListener("click", () => {
+    loadDashboardData();
+});
+
+document.getElementById("ticker-select").addEventListener("change", () => {
+    loadDashboardData();
+});
+
+document.getElementById("prev-page").addEventListener("click", () => {
+    currentPage -= 1;
+    renderTablePage();
+});
+
+document.getElementById("next-page").addEventListener("click", () => {
+    currentPage += 1;
+    renderTablePage();
+});
+
+initializeDashboard();
+</script>
+</body>
+</html>

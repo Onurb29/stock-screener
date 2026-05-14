@@ -141,10 +141,6 @@ def build_combined_report_tables(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
         | (df["macd_bullish_cross"])
         | (df["obv_trend_turn_positive"])
         | (df["strong_relative_strength_turn_positive"])
-        | (
-            (df["volume_multiple"] >= 1.5)
-            & (df["pressure_signal"] == "Bullish pressure")
-        )
     ].reset_index(drop=True)
 
     return {

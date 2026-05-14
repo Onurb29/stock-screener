@@ -130,8 +130,17 @@ def add_breakout_levels(data: pd.DataFrame) -> pd.DataFrame:
     data["breakout_50d"] = data["Close"] > data["previous_high_50d"]
     data["breakdown_50d"] = data["Close"] < data["previous_low_50d"]
 
-    data["new_breakout_20d"] = data["breakout_20d"] & ~data["breakout_20d"].shift(1).fillna(False)
-    data["new_breakout_50d"] = data["breakout_50d"] & ~data["breakout_50d"].shift(1).fillna(False)
+    previous_breakout_20d = data["breakout_20d"].astype(bool).shift(1, fill_value=False)
+    previous_breakout_50d = data["breakout_50d"].astype(bool).shift(1, fill_value=False)
+
+    data["new_breakout_20d"] = (
+        data["breakout_20d"].astype(bool)
+        & ~previous_breakout_20d
+    )
+    data["new_breakout_50d"] = (
+        data["breakout_50d"].astype(bool)
+        & ~previous_breakout_50d
+    )
 
     return data
 
@@ -152,7 +161,12 @@ def add_obv(data: pd.DataFrame) -> pd.DataFrame:
     data["obv"] = volume_direction.cumsum()
     data["obv_sma_20"] = data["obv"].rolling(20).mean()
     data["obv_trend"] = data["obv"] > data["obv_sma_20"]
-    data["obv_trend_turn_positive"] = data["obv_trend"] & ~data["obv_trend"].shift(1).fillna(False)
+
+    previous_obv_trend = data["obv_trend"].astype(bool).shift(1, fill_value=False)
+    data["obv_trend_turn_positive"] = (
+        data["obv_trend"].astype(bool)
+        & ~previous_obv_trend
+    )
 
     return data
 
@@ -194,7 +208,11 @@ def add_macd(data: pd.DataFrame) -> pd.DataFrame:
     data["macd_histogram"] = data["macd"] - data["macd_signal"]
 
     data["macd_bullish"] = data["macd"] > data["macd_signal"]
-    data["macd_bullish_cross"] = data["macd_bullish"] & ~data["macd_bullish"].shift(1).fillna(False)
+    previous_macd_bullish = data["macd_bullish"].astype(bool).shift(1, fill_value=False)
+    data["macd_bullish_cross"] = (
+        data["macd_bullish"].astype(bool)
+        & ~previous_macd_bullish
+    )
 
     return data
 

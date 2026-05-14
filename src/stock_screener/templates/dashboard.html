@@ -73,7 +73,7 @@
         }
         .manager-form {
             display: grid;
-            grid-template-columns: repeat(5, minmax(140px, 1fr));
+            grid-template-columns: repeat(6, minmax(120px, 1fr));
             gap: 8px;
             margin-bottom: 8px;
         }
@@ -103,6 +103,13 @@
         .tiny-button {
             font-size: 12px;
             padding: 5px 9px;
+        }
+        .icon-button {
+            font-size: 14px;
+            line-height: 1;
+            padding: 5px 8px;
+            min-width: 30px;
+            text-align: center;
         }
         select, button {
             background: var(--panel-soft);
@@ -278,6 +285,7 @@
                     <input id="form-sector" name="sector" type="text" placeholder="Sector">
                     <input id="form-benchmark" name="benchmark" type="text" placeholder="Benchmark (e.g. SPY)">
                     <button type="submit">Add / Update</button>
+                    <button id="clear-form-button" type="button">Clear</button>
                 </form>
                 <div class="manager-table-wrap">
                     <table class="manager-table">
@@ -288,7 +296,7 @@
                             <th>Sector</th>
                             <th>Benchmark</th>
                             <th>Status</th>
-                            <th>Action</th>
+                            <th>Actions</th>
                         </tr>
                         </thead>
                         <tbody id="manager-table-body"></tbody>
@@ -810,12 +818,29 @@ function renderManagerTable(rows) {
         tr.appendChild(activeCell);
 
         const actionCell = document.createElement("td");
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.className = "tiny-button icon-button";
+        editButton.dataset.action = "edit";
+        editButton.dataset.ticker = row.ticker || "";
+        editButton.dataset.name = row.name || "";
+        editButton.dataset.sector = row.sector || "";
+        editButton.dataset.benchmark = row.benchmark || "";
+        editButton.textContent = "✎";
+        editButton.title = "Edit";
+        editButton.setAttribute("aria-label", "Edit");
+        actionCell.appendChild(editButton);
+
         const actionButton = document.createElement("button");
         actionButton.type = "button";
-        actionButton.className = "tiny-button";
-        actionButton.dataset.action = row.active ? "deactivate" : "activate";
+        const isActive = !!row.active;
+        actionButton.className = isActive ? "tiny-button icon-button" : "tiny-button";
+        actionButton.style.marginLeft = "6px";
+        actionButton.dataset.action = isActive ? "deactivate" : "activate";
         actionButton.dataset.ticker = row.ticker || "";
-        actionButton.textContent = row.active ? "Deactivate" : "Activate";
+        actionButton.textContent = isActive ? "✕" : "Activate";
+        actionButton.title = isActive ? "Deactivate" : "Activate";
+        actionButton.setAttribute("aria-label", isActive ? "Deactivate" : "Activate");
         actionCell.appendChild(actionButton);
 
         tr.appendChild(actionCell);
@@ -861,6 +886,7 @@ async function submitTickerForm(event) {
         setManagerStatus("Ticker is required.", true);
         return;
     }
+    const benchmark = benchmarkInput.value.trim();
 
     setManagerStatus("Saving ticker...");
     const response = await fetch("/api/tickers", {
@@ -870,7 +896,7 @@ async function submitTickerForm(event) {
             ticker,
             name: nameInput.value,
             sector: sectorInput.value,
-            benchmark: benchmarkInput.value,
+            benchmark,
         }),
     });
     const payload = await response.json();
@@ -882,6 +908,19 @@ async function submitTickerForm(event) {
     event.target.reset();
     setManagerStatus(`Saved ${payload.ticker}.`);
     await refreshDashboardState(payload.ticker);
+}
+
+function populateTickerFormFromRow(button) {
+    document.getElementById("form-ticker").value = button.dataset.ticker || "";
+    document.getElementById("form-name").value = button.dataset.name || "";
+    document.getElementById("form-sector").value = button.dataset.sector || "";
+    document.getElementById("form-benchmark").value = button.dataset.benchmark || "";
+    setManagerStatus(`Editing ${button.dataset.ticker || "ticker"}.`);
+}
+
+function clearTickerForm() {
+    document.getElementById("ticker-form").reset();
+    setManagerStatus("Form cleared.");
 }
 
 async function toggleTickerState(action, ticker) {
@@ -1024,8 +1063,16 @@ document.getElementById("manager-table-body").addEventListener("click", (event) 
         return;
     }
     const action = button.dataset.action;
+    if (action === "edit") {
+        populateTickerFormFromRow(button);
+        return;
+    }
     const ticker = button.dataset.ticker;
     toggleTickerState(action, ticker);
+});
+
+document.getElementById("clear-form-button").addEventListener("click", () => {
+    clearTickerForm();
 });
 
 document.getElementById("prev-page").addEventListener("click", () => {

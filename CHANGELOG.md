@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-05-22
+
+### Added
+
+- Added `CHANGELOG.md` to track project changes by date.
+- Added GitHub Actions test workflow planning for automated pytest execution on push and pull request.
+- Added local-network dashboard access notes so the Flask dashboard can be viewed from other devices on the same LAN.
+
+### Changed
+
+- Updated project documentation to better reflect the current working dashboard, backend tests, ticker management, and market cap context.
+- Updated `docs/ToDo.md` into a cleaner project roadmap with Done, Next, Later, and Guiding Principle sections.
+
+### Fixed
+
+- Removed stale README reference to missing `docs/demo.gif`.
+- Moved recent changelog items into dated sections so the project history is easier to follow.
+
 ## 2026-05-12
 
 ### Added

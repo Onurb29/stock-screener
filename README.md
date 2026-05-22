@@ -123,7 +123,6 @@ poetry run python -m stock_screener.main
 
 ![Stock Screener Demo](docs/demo.gif)
 
-If the GIF does not render on your local clone yet, add your recording at `docs/demo.gif`.
 
 Suggested quick capture flow:
 

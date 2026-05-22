@@ -11,3 +11,8 @@ venv/
 
 # Generated reports
 reports/*.csv
+
+# Local SQLite artifacts
+data/*.db-wal
+data/*.db-shm
+data/*.sqbpro

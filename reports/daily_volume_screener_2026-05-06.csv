@@ -1,4 +1,0 @@
-date,ticker,close,previous_close,price_change_pct,latest_volume,avg_volume,volume_multiple,volume_spike,signal
-2026-05-06,MGA.TO,0.77,0.69,11.59,1426800,1087445,1.31,False,Normal
-2026-05-06,DEFI.NE,1.05,1.06,-0.94,227535,255106,0.89,False,Normal
-2026-05-06,TEC.TO,57.54,56.35,2.11,196900,101065,1.95,False,Elevated volume

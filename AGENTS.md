@@ -107,4 +107,7 @@ Build toward this without overengineering too early.
 - Do not commit generated reports from the reports/ folder unless explicitly requested.
 - Do not store API keys or secrets in code.
 
+Use .env for secrets when needed.
+
+
 
